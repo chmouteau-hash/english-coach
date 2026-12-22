@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>English Coach</title>
+  <meta name="description" content="Pratiquer l'anglais à l'oral avec un partenaire de conversation qui répond et corrige.">
+  <meta name="theme-color" content="#14213d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <h1>English Coach</h1>
+    <div class="chips">
+      <span class="chip" id="chip-level"></span>
+      <span class="chip" id="chip-topic"></span>
+    </div>
+    <button type="button" class="btn small" id="btn-end">Terminer</button>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden>
+    <span id="banner-text"></span>
+    <button type="button" id="banner-close" aria-label="Fermer le message">×</button>
+  </div>
+
+  <main>
+    <!-- Écran 1 : conversation -->
+    <section id="view-chat" class="view active">
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <div class="composer">
+        <p id="mic-hint" class="mic-hint">Touchez le micro et parlez en anglais</p>
+        <button type="button" id="btn-mic" class="mic" aria-label="Parler">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <form id="form-text" class="textrow" autocomplete="off">
+          <input id="input-text" type="text" lang="en" placeholder="Ou écrivez en anglais…" enterkeyhint="send"
+                 autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Votre message en anglais">
+          <button type="submit" class="btn send" aria-label="Envoyer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Z" fill="currentColor"/></svg>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Écran 2 : suivi -->
+    <section id="view-suivi" class="view scroll">
+      <h2>Suivi</h2>
+      <div id="stats" class="stats"></div>
+      <h3>À réviser</h3>
+      <p class="help">Vos erreurs les plus fréquentes, classées par type.</p>
+      <div id="errors"></div>
+      <h3>Sessions</h3>
+      <div id="sessions"></div>
+      <div class="row">
+        <button type="button" class="btn" id="btn-export">Exporter mes données</button>
+        <button type="button" class="btn danger" id="btn-erase">Effacer l'historique</button>
+      </div>
+      <p class="help">Tout est enregistré sur cet appareil uniquement. L'export crée un fichier que vous gardez où vous voulez ; il ne contient jamais la clé API.</p>
+    </section>
+
+    <!-- Écran 3 : réglages -->
+    <section id="view-reglages" class="view scroll">
+      <h2>Réglages</h2>
+
+      <fieldset>
+        <legend>Clé API</legend>
+        <p class="help">La clé API est le code personnel qui autorise l'application à interroger Claude. Elle reste sur ce téléphone et n'est envoyée qu'à Anthropic.</p>
+        <div class="row">
+          <input id="set-key" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Clé API">
+          <button type="button" class="btn small" id="btn-key-show">Voir</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn primary" id="btn-key-save">Enregistrer et tester</button>
+          <button type="button" class="btn danger" id="btn-key-clear">Supprimer</button>
+        </div>
+        <p id="key-status" class="status"></p>
+        <p class="help">Pour plafonner la dépense : dans la Console Anthropic (platform.claude.com), n'ajoutez pas de carte bancaire. L'application s'arrêtera d'elle-même quand les crédits du mois seront épuisés.</p>
+        <label>Modèle d'IA
+          <select id="set-model"></select>
+        </label>
+        <p class="help">Le plus petit modèle (Haiku) suffit pour la conversation et coûte le moins cher.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Conversation</legend>
+        <label>Mon niveau
+          <select id="set-level"></select>
+        </label>
+        <label>Thème
+          <select id="set-topic"></select>
+        </label>
+        <label>Corrections
+          <select id="set-correction">
+            <option value="immediate">Après chaque phrase</option>
+            <option value="bilan">Bilan en fin de session</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Voix</legend>
+        <label>Voix du coach
+          <select id="set-voice"></select>
+        </label>
+        <p class="help" id="voice-help">Seules les voix anglaises installées sur ce téléphone sont listées. Le téléphone n'indique pas si une voix est féminine ou masculine : essayez-les.</p>
+        <label>Vitesse de parole : <span id="rate-value"></span>
+          <input id="set-rate" type="range" min="0.6" max="1.3" step="0.05">
+        </label>
+        <button type="button" class="btn" id="btn-voice-test">Tester la voix</button>
+        <label>Accent que le micro doit comprendre
+          <select id="set-reco">
+            <option value="en-US">Anglais américain</option>
+            <option value="en-GB">Anglais britannique</option>
+          </select>
+        </label>
+        <label class="check"><input id="set-autospeak" type="checkbox"> Lire les réponses à voix haute</label>
+        <label class="check"><input id="set-autosend" type="checkbox"> Envoyer ma phrase dès que j'ai fini de parler</label>
+      </fieldset>
+
+      <p class="help center">English Coach · version 1.0</p>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Navigation">
+    <button type="button" data-view="chat" class="active">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      Parler
+    </button>
+    <button type="button" data-view="suivi">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Suivi
+    </button>
+    <button type="button" data-view="reglages">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      Réglages
+    </button>
+  </nav>
+</div>
+
+<!-- Premier lancement -->
+<dialog id="onboarding">
+  <form method="dialog">
+    <h2>Bienvenue</h2>
+    <p>Vous parlez en anglais, le coach vous répond à voix haute et corrige vos phrases avec une explication en français.</p>
+    <label>Quel est votre niveau ?
+      <select id="onb-level"></select>
+    </label>
+    <p class="help">Dans le doute, choisissez A2. Vous pourrez changer à tout moment dans les réglages.</p>
+    <button class="btn primary" value="ok">Commencer</button>
+  </form>
+</dialog>
+
+<!-- Bilan de fin de session -->
+<dialog id="recap">
+  <h2>Bilan de la session</h2>
+  <div id="recap-body"></div>
+  <form method="dialog"><button class="btn primary">Nouvelle conversation</button></form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
