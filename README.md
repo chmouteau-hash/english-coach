@@ -67,7 +67,7 @@ Ne collez jamais la clé dans un fichier du dépôt, un e-mail ou une conversati
 
 ## Activer la note de prononciation (Azure)
 
-1. Sur https://portal.azure.com, créez une ressource **Speech**, région France Centre, niveau tarifaire **Free F0**.
+1. Sur https://portal.azure.com, créez une ressource **Speech** seule (pas une ressource « Foundry », qui n'a pas de niveau gratuit), région France Centre, niveau tarifaire **Free F0**.
 2. Dans la ressource, ouvrez « Clés et point de terminaison » et copiez la clé 1.
 3. Dans Réglages > Prononciation (Azure), collez la clé, choisissez la même région, puis « Enregistrer et tester ».
 
@@ -103,7 +103,7 @@ Après toute modification d'un fichier, changez le numéro `VERSION` en haut de 
 
 ## Revenir à la version 1
 
-La version 1 est conservée sous l'étiquette Git `v1.0`.
+La version 1 reste dans l'historique Git : commit `5ce4c96`.
 
 ## Pistes d'évolution
 
