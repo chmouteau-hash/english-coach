@@ -95,7 +95,7 @@ async function recordWithAzure(run) {
   const text = trainer.items[trainer.index];
   setMic('wait', 'Ouverture du micro…');
   try {
-    const recording = await record({ pause: settings.pause, maxSeconds: 25 });
+    const recording = await record({ pause: 1.8, maxSeconds: 25 });
     if (run !== trainer.run) { recording.cancel(); return; }
     trainer.recording = recording;
     setMic('on', 'Je vous écoute…');
@@ -152,7 +152,7 @@ function checkWithPhone(run) {
   setMic('on', 'Je vous écoute…');
   let message = '';
   trainer.listener = speech.listen({
-    lang: settings.recoLang, onInterim: () => {}, onError: error => { message = error.message; },
+    lang: settings.recoLang, pause: 1.8, maxSeconds: 25, onInterim: () => {}, onError: error => { message = error.message; },
     onDone: heard => {
       if (run !== trainer.run) return;
       trainer.listener = null;

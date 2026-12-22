@@ -38,7 +38,7 @@ async function toWav(blob) {
 
 // Démarre l'enregistrement. Renvoie { stop, cancel, done } ; `done` est une promesse qui
 // donne { wav, seconds }, ou null si vous n'avez rien dit ou si l'on a annulé.
-export async function record({ pause = 1.8, maxSeconds = 60, waitSeconds = 8 } = {}) {
+export async function record({ pause = 3, maxSeconds = 180, waitSeconds = 12 } = {}) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -67,7 +67,7 @@ export async function record({ pause = 1.8, maxSeconds = 60, waitSeconds = 8 } =
     if (!loud) floor = floor * 0.95 + level * 0.05; // s'adapte au bruit de la pièce
     loudFrames = loud ? loudFrames + 1 : 0;
     if (loudFrames >= 2) { spoke = true; lastVoice = now; }
-    if ((spoke && now - lastVoice > pause) || (!spoke && now > waitSeconds) || now > maxSeconds) stop();
+    if ((spoke && pause > 0 && now - lastVoice > pause) || (!spoke && now > waitSeconds) || now > maxSeconds) stop();
   }, 60);
 
   const done = new Promise((resolve, reject) => {

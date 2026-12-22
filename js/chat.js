@@ -21,6 +21,8 @@ const state = {
   navigate: () => {},
 };
 const useAzure = () => azure.azureReady() && recorderSupported;
+// Pour le test de niveau, on laisse toujours le temps de chercher ses mots.
+const pauseTime = () => (settings.pause && state.session?.kind === 'test' ? Math.max(settings.pause, 5) : settings.pause);
 const micPossible = () => !state.micBroken && (useAzure() || speech.recoSupported);
 
 export const hasOpenSession = () => Boolean(state.session?.turns.length && !state.session.endedAt);
@@ -178,7 +180,7 @@ function showListening() {
   $('#btn-mic').disabled = false;
   $('#btn-mic').classList.add('listening');
   $('#btn-mic').setAttribute('aria-label', "Terminer ma phrase");
-  $('#mic-hint').textContent = 'Je vous écoute… touchez pour terminer';
+  $('#mic-hint').textContent = 'Prenez votre temps. Touchez le micro quand vous avez fini';
 }
 function micFailed(message, fatal) {
   if (fatal) state.micBroken = true;
@@ -209,7 +211,7 @@ async function captureWithAzure() {
   $('#btn-mic').disabled = true;
   $('#mic-hint').textContent = 'Ouverture du micro…';
   try {
-    const recording = await record({ pause: settings.pause });
+    const recording = await record({ pause: pauseTime() });
     if (run !== state.run) { recording.cancel(); return; }
     state.capture = recording;
     showListening();
@@ -237,8 +239,13 @@ function captureWithPhone() {
   let failed = false, firstWord = 0;
   showListening();
   const listener = speech.listen({
-    lang: settings.recoLang,
-    onInterim: text => { firstWord ||= Date.now(); if (run === state.run) $('#input-text').value = text; },
+    lang: settings.recoLang, pause: pauseTime(),
+    onInterim: text => {
+      firstWord ||= Date.now();
+      if (run !== state.run) return;
+      $('#input-text').value = text;
+      $('#input-text').scrollLeft = $('#input-text').scrollWidth; // garde visible la fin de la phrase
+    },
     onError: error => { failed = true; if (run === state.run) { state.capture = null; micFailed(error.message, error.fatal); } },
     onDone: text => {
       if (run !== state.run || failed) return;
@@ -336,6 +343,19 @@ export function initChat(navigate) {
     interrupt();
     send(text, pending);
   });
+  // On réécoute une phrase micro ouvert : on ferme le micro pour qu'il n'entende pas le coach,
+  // puis on le rouvre à la fin de la lecture.
+  let resume = false;
+  $('#view-chat').addEventListener('click', event => {
+    if (event.target.closest('.icon-btn') && state.capture) { resume = settings.handsFree; interrupt(); }
+  }, true);
+  const reopen = () => {
+    if (settings.handsFree && $('#view-chat').classList.contains('active') && !document.querySelector('dialog[open]') && !state.session?.endedAt) startCapture();
+  };
+  document.addEventListener('lecture-finie', () => { if (resume) { resume = false; reopen(); } });
+  $('#trainer').addEventListener('close', () => setTimeout(reopen, 400));
+  // Vous préférez écrire : le micro se ferme pour ne pas effacer votre saisie.
+  $('#input-text').addEventListener('focus', () => { if (state.capture) interrupt(); });
   $('#btn-hint').onclick = () => {
     const hint = $('#hint-box');
     if (!hint.hidden) { hint.hidden = true; return; }
@@ -347,7 +367,7 @@ export function initChat(navigate) {
   hands.onclick = () => {
     updateSetting('handsFree', !settings.handsFree);
     paint();
-    if (settings.handsFree) { showBanner('Mains libres : le micro se rouvre après chaque réponse. Il se met en pause si vous ne dites rien.'); startCaptureSoon(); }
+    if (settings.handsFree) { showBanner("Mains libres : le micro s'ouvre tout seul après le coach. Il se met en pause si vous ne dites rien."); startCaptureSoon(); }
   };
   const startCaptureSoon = () => setTimeout(() => settings.handsFree && startCapture(), 300);
   paint();

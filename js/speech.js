@@ -96,45 +96,92 @@ const RECO_ERRORS = {
   'no-speech': { fatal: false, message: "Je n'ai rien entendu. Touchez le micro et réessayez." },
 };
 
+// Ajoute un morceau de transcription. Sur Android, Chrome renvoie parfois la phrase entière
+// à chaque fois au lieu de la suite : dans ce cas on remplace au lieu de répéter.
+function join(before, piece) {
+  const a = before.trim(), b = piece.trim();
+  if (!a || b.toLowerCase().startsWith(a.toLowerCase())) return b || a;
+  if (!b || a.toLowerCase().endsWith(b.toLowerCase())) return a;
+  return `${a} ${b}`;
+}
+
 // Démarre une écoute. Renvoie un objet avec `stop()`, ou null si c'est impossible.
+// La dictée du téléphone se coupe au premier petit silence. On la relance donc aussitôt,
+// en cumulant le texte, jusqu'à un vrai silence de `pause` secondes ou jusqu'à `stop()`.
+//  pause            : secondes de silence qui terminent la phrase (0 = seulement au toucher)
 //  onInterim(texte) : transcription provisoire, pendant que vous parlez
 //  onDone(texte)    : transcription finale (peut être vide)
 //  onError({fatal, message})
-export function listen({ lang, onInterim, onDone, onError }) {
+export function listen({ lang, pause = 3, waitSeconds = 12, maxSeconds = 180, onInterim, onDone, onError }) {
   if (!recoSupported) return null;
-  const reco = new Recognition();
-  reco.lang = lang || 'en-US';
-  reco.interimResults = true;
-  reco.continuous = false;
-  reco.maxAlternatives = 1;
+  const startedAt = Date.now();
+  let kept = '';        // texte des écoutes précédentes
+  let current = '';     // texte de l'écoute en cours
+  let lastHeard = 0, finishing = false, finished = false, failure = null, quickEnds = 0;
+  let reco = null;
 
-  let finalText = '';
-  let failed = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearInterval(timer);
+    const text = join(kept, current);
+    if (failure && !text) onError(failure);
+    onDone(text);
+  };
+  const stop = () => {
+    if (finishing) return;
+    finishing = true;
+    try { reco.stop(); } catch { /* déjà arrêtée */ }
+    setTimeout(finish, 1500); // au cas où le navigateur n'annoncerait pas la fin
+  };
 
-  reco.onresult = event => {
-    let interim = '';
-    finalText = '';
-    for (const result of event.results) {
-      if (result.isFinal) finalText += result[0].transcript;
-      else interim += result[0].transcript;
-    }
-    onInterim((finalText + ' ' + interim).trim());
+  const begin = () => {
+    const session = reco = new Recognition();
+    const beganAt = Date.now();
+    session.lang = lang || 'en-US';
+    session.interimResults = true;
+    session.continuous = true;
+    session.maxAlternatives = 1;
+    session.onspeechstart = () => { if (lastHeard) lastHeard = Date.now(); };
+    session.onresult = event => {
+      let text = '';
+      for (const result of event.results) text = join(text, result[0].transcript);
+      if (!text) return;
+      current = text;
+      lastHeard = Date.now();
+      onInterim(join(kept, current));
+    };
+    session.onerror = event => {
+      if (event.error === 'aborted' || event.error === 'no-speech') return; // un silence n'est pas une panne
+      failure = RECO_ERRORS[event.error] || { fatal: false, message: 'La dictée vocale a échoué. Réessayez ou utilisez le clavier.' };
+    };
+    session.onend = () => {
+      if (finished || session !== reco) return;
+      kept = join(kept, current);
+      current = '';
+      quickEnds = Date.now() - beganAt < 400 ? quickEnds + 1 : 0;
+      if (finishing || failure || quickEnds > 4) { finish(); return; }
+      setTimeout(() => {
+        if (finishing || finished) { finish(); return; }
+        try { begin(); } catch { finish(); }
+      }, 60);
+    };
+    session.start();
   };
-  reco.onerror = event => {
-    if (event.error === 'aborted') return;
-    failed = true;
-    onError(RECO_ERRORS[event.error] || { fatal: false, message: "La dictée vocale a échoué. Réessayez ou utilisez le clavier." });
-  };
-  reco.onend = () => {
-    if (!failed) onDone(finalText.trim());
-    else onDone('');
-  };
+
+  const timer = setInterval(() => {
+    const now = Date.now();
+    if ((lastHeard && pause > 0 && now - lastHeard > pause * 1000)
+      || (!lastHeard && now - startedAt > waitSeconds * 1000)
+      || now - startedAt > maxSeconds * 1000) stop();
+  }, 200);
 
   try {
-    reco.start();
+    begin();
   } catch {
-    onError({ fatal: false, message: "Le micro est déjà utilisé. Patientez une seconde et réessayez." });
+    clearInterval(timer);
+    onError({ fatal: false, message: 'Le micro est déjà utilisé. Patientez une seconde et réessayez.' });
     return null;
   }
-  return { stop: () => reco.stop() };
+  return { stop };
 }

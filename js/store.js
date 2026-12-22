@@ -20,10 +20,11 @@ export const DEFAULT_SETTINGS = {
   azureRegion: 'francecentral',
   rate: 0.9,
   recoLang: 'en-US',
-  pause: 1.8,                  // secondes de silence avant de considérer la phrase finie
+  pause: 3,                    // secondes de silence avant de considérer la phrase finie (0 = au toucher)
   autoSpeak: true,
   autoSend: true,
-  handsFree: false,
+  handsFree: true,             // le micro s'ouvre seul après le coach
+  rev: 2,
 };
 
 function read(name, fallback) {
@@ -44,7 +45,12 @@ function write(name, value) {
 }
 const remove = name => { try { localStorage.removeItem(PREFIX + name); } catch { /* stockage désactivé */ } };
 
-export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read('settings', {}) });
+export function loadSettings() {
+  const saved = read('settings', {});
+  // Passage à la 2.1 : on applique une fois les nouveaux réglages du micro.
+  if (saved.rev !== DEFAULT_SETTINGS.rev) { delete saved.pause; delete saved.handsFree; delete saved.rev; }
+  return { ...DEFAULT_SETTINGS, ...saved };
+}
 export const saveSettings = settings => write('settings', settings);
 
 // Les clés sont rangées à part : elles n'entrent jamais dans l'export ni dans l'historique.

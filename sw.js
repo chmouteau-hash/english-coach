@@ -2,7 +2,7 @@
 // sur le téléphone, ce qui permet de l'installer et de l'ouvrir sans réseau.
 // Il ne touche jamais aux échanges avec l'IA.
 
-const VERSION = 'v2.0.0'; // à changer à chaque mise à jour pour renouveler la copie
+const VERSION = 'v2.1.0'; // à changer à chaque mise à jour pour renouveler la copie
 const CACHE = `english-coach-${VERSION}`;
 const FILES = [
   './', 'index.html', 'css/style.css',

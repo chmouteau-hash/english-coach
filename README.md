@@ -9,7 +9,7 @@ Adresse de l'application : https://chmouteau-hash.github.io/english-coach/
 - **Parler** : leçon du jour, conversation libre, dix jeux de rôle (hôtel, entretien, réunion…), dix leçons et un test de niveau.
 - **Correction** : la réponse du coach est lue à voix haute ; la correction s'affiche à part, avec une explication en français. Traduction et idée de réponse à la demande.
 - **Prononcer** : on écoute le modèle, on répète, et chaque mot puis chaque son est noté sur 100, avec le geste à corriger. Les mots ratés en conversation s'ajoutent à la liste « Mes mots difficiles » et en sortent après deux réussites.
-- **Mains libres** : le micro se rouvre après chaque réponse du coach. Il se met en pause si vous ne dites rien ou si vous quittez l'application.
+- **Mains libres** (activé par défaut) : le micro s'ouvre après chaque réponse du coach. Il se met en pause si vous ne dites rien ou si vous quittez l'application.
 - **Bilan** : scores, points à retenir et vocabulaire à revoir en fin de session.
 
 Si le micro est indisponible, le clavier prend le relais.
@@ -90,7 +90,7 @@ Palier gratuit relevé le 22/12/2026 : 5 heures de voix analysée et 500 000 car
 ## Limites connues
 
 - **Connexion obligatoire** pour converser : l'IA et la dictée de Chrome passent par Internet. Hors connexion, seuls l'historique et les réglages restent consultables.
-- **La dictée de Google s'arrête au premier silence** (avec Azure, le délai se règle). Si vous êtes coupé trop tôt, décochez « Envoyer ma phrase dès que j'ai fini de parler » pour relire et compléter avant l'envoi.
+- **La dictée de Google se coupe au moindre silence.** L'application la relance et cumule le texte jusqu'au délai choisi dans Réglages. Le téléphone peut émettre un bip à chaque relance, et un mot dit pile à cet instant peut manquer.
 - **La dictée peut mal entendre.** Le coach a pour consigne de ne pas corriger la ponctuation ni les erreurs manifestes de transcription, mais une mauvaise transcription peut fausser une correction.
 - **Les notes de prononciation se réfèrent à l'accent américain** et restent indicatives : bruit et micro les influencent.
 - **Les voix du téléphone dépendent de l'appareil**, qui n'indique pas si une voix est féminine ou masculine.

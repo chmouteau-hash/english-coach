@@ -89,6 +89,6 @@ export function silence() {
 export function speakerButton(text, label) {
   const button = el('button', { type: 'button', class: 'icon-btn', 'aria-label': label });
   button.innerHTML = ICON_SPEAKER; // icône fixe écrite dans ce fichier, jamais du texte de l'IA
-  button.addEventListener('click', () => play(text, button));
+  button.addEventListener('click', () => play(text, button, { onEnd: () => document.dispatchEvent(new Event('lecture-finie')) }));
   return button;
 }

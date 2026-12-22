@@ -43,7 +43,11 @@ function speechConfig(sdk, credentials) {
   const { key = store.getAzureKey(), region = store.loadSettings().azureRegion } = credentials || {};
   if (!key) throw new AzureError('az-nokey');
   if (navigator.onLine === false) throw new AzureError('offline');
-  return sdk.SpeechConfig.fromSubscription(key, region);
+  const config = sdk.SpeechConfig.fromSubscription(key, region);
+  // Sans cela, le module crée un « worker » que notre liste blanche de sécurité bloque,
+  // et toute phrase de plus de 5 secondes reste sans réponse.
+  config.setProperty(sdk.PropertyId.WebWorkerLoadType, 'off');
+  return config;
 }
 
 function explain(detail = '') {
