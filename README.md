@@ -8,6 +8,7 @@ Adresse de l'application : https://chmouteau-hash.github.io/english-coach/
 
 - **Parler** : leçon du jour, conversation libre, dix jeux de rôle (hôtel, entretien, réunion…), dix leçons et un test de niveau.
 - **Correction** : la réponse du coach est lue à voix haute ; la correction s'affiche à part, avec une explication en français. Traduction et idée de réponse à la demande.
+- **Question en français** : pendant une conversation, vous demandez en français (micro ou clavier) ce que vous n'avez pas compris. La conversation se met en pause puis reprend. Ces questions ne sont ni corrigées ni notées.
 - **Prononcer** : on écoute le modèle, on répète, et chaque mot puis chaque son est noté sur 100, avec le geste à corriger. Les mots ratés en conversation s'ajoutent à la liste « Mes mots difficiles » et en sortent après deux réussites.
 - **Mains libres** (activé par défaut) : le micro s'ouvre après chaque réponse du coach. Il se met en pause si vous ne dites rien ou si vous quittez l'application.
 - **Bilan** : scores, points à retenir et vocabulaire à revoir en fin de session.
@@ -24,6 +25,7 @@ L'application est une **PWA statique** : un site fait de simples fichiers (pas d
 | `js/app.js` | Point d'entrée : onglets et accueil. |
 | `js/content.js` | **Leçons, jeux de rôle et exercices.** À modifier pour en ajouter, sans toucher au reste. |
 | `js/chat.js` | La conversation et le bilan. |
+| `js/help.js` | Les questions en français pendant une conversation. |
 | `js/pronounce.js`, `js/phonemes.js` | L'atelier de prononciation et les conseils en français pour chaque son. |
 | `js/suivi.js`, `js/reglages.js` | Les écrans Suivi et Réglages. |
 | `js/ai.js` | Dialogue avec Claude (Anthropic). |

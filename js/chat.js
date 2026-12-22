@@ -5,6 +5,7 @@ import * as speech from './speech.js';
 import * as azure from './azure.js';
 import { record, recorderSupported } from './recorder.js';
 import { askCoach, sessionReport, estimateLevel } from './ai.js';
+import { openHelp, initHelp } from './help.js';
 import { TOPICS } from './content.js';
 import { openTrainer, weakWords, grade } from './pronounce.js';
 import { $, el, play, silence, speakerButton, settings, updateSetting, showBanner, hideBanner, errorText, plural } from './ui.js';
@@ -54,9 +55,12 @@ export function correctionCard(correction) {
     good ? null : el('div', { class: 'en' }, el('span', { lang: 'en', text: correction.corrected }), speakerButton(correction.corrected, 'Écouter la phrase corrigée')),
     correction.better ? el('p', { class: 'better' }, 'Plus naturel : ', el('em', { lang: 'en', text: correction.better })) : null,
     correction.explanationFr ? el('p', { class: 'why', text: correction.explanationFr }) : null,
-    good ? null : el('button', { type: 'button', class: 'textlink', text: 'Répéter cette phrase', onclick: () => practise([correction.corrected]) }));
+    good ? null : el('div', { class: 'links' },
+      el('button', { type: 'button', class: 'textlink', text: 'Répéter cette phrase', onclick: () => practise([correction.corrected]) }),
+      el('button', { type: 'button', class: 'textlink', text: "Je n'ai pas compris", onclick: () => help(`Je n'ai pas compris cette correction : « ${correction.corrected} ». Explique-la-moi autrement.`) })));
 }
 
+function help(question) { interrupt(); openHelp({ session: state.session, lastPrompt: state.lastPrompt }, question); }
 function practise(items) { interrupt(); openTrainer(items); }
 
 function pronunciationCard(pron) {
@@ -163,7 +167,7 @@ async function send(rawText, { mode = 'text', pron = null, seconds = 0 } = {}) {
     state.busy = false;
     refreshMic();
   }
-  if (answer && $('#view-chat').classList.contains('active')) speakReply(...answer);
+  if (answer && $('#view-chat').classList.contains('active') && !document.querySelector('dialog[open]')) speakReply(...answer);
 }
 
 /* ---------- Micro ---------- */
@@ -354,6 +358,8 @@ export function initChat(navigate) {
   };
   document.addEventListener('lecture-finie', () => { if (resume) { resume = false; reopen(); } });
   $('#trainer').addEventListener('close', () => setTimeout(reopen, 400));
+  initHelp(() => setTimeout(reopen, 400));
+  $('#btn-help').onclick = () => help();
   // Vous préférez écrire : le micro se ferme pour ne pas effacer votre saisie.
   $('#input-text').addEventListener('focus', () => { if (state.capture) interrupt(); });
   $('#btn-hint').onclick = () => {

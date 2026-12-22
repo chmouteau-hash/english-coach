@@ -160,6 +160,22 @@ const LEVEL_TOOL = {
   },
 };
 
+const HELP_TOOL = {
+  name: 'help_answer',
+  description: 'Answer the learner\'s question in French.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      answer_fr: text('The answer, in French, plain text, two to five short sentences.'),
+      examples: {
+        type: 'array', description: 'Zero to three short English examples with their French translation.',
+        items: { type: 'object', properties: { en: { type: 'string' }, fr: { type: 'string' } }, required: ['en', 'fr'] },
+      },
+    },
+    required: ['answer_fr', 'examples'],
+  },
+};
+
 const clean = value => String(value ?? '').replace(/[*_#`]/g, '').trim();
 
 // Interroge l'IA en l'obligeant à répondre dans la structure de l'outil donné.
@@ -209,12 +225,41 @@ export async function askCoach({ key, model, session, userText }) {
 
 const transcript = session => session.turns.map(t => `Coach: ${t.coachBefore || ''}\nLearner: ${t.user}`).join('\n');
 
+// Répond à une question posée en français, à partir de la conversation en cours.
+export async function askHelp({ key, model, session, lastPrompt, question }) {
+  const turns = session.turns.slice(-HISTORY_TURNS).map(t => `Coach: ${t.coachBefore || ''}\nLearner: ${t.user}`
+    + (t.correction && !t.correction.isCorrect ? `\n(Correction shown: ${t.correction.corrected} | ${t.correction.explanationFr})` : '')).join('\n');
+  const messages = (session.help || []).slice(-6).flatMap(h => [{ role: 'user', content: h.question }, { role: 'assistant', content: h.answer }]);
+  messages.push({ role: 'user', content: question });
+  const { raw, usage } = await askTool({
+    key, model, messages, tool: HELP_TOOL, maxTokens: 800,
+    system: `You are a kind English teacher. An adult French speaker, level CEFR ${session.level}, pauses an English conversation to ask you a question in French about what they did or did not understand.
+Answer by calling "help_answer".
+- Answer in French, simply and directly, as if spoken. Explain any grammar term you use. No markdown.
+- Rely on the conversation below. "Ta phrase" or "ta dernière phrase" means the coach's last line.
+- Put English examples in "examples", not in long lists inside the answer.
+- If the learner has misunderstood something, say so kindly and clearly. If you are not sure what they refer to, say what you understood.
+- You only see a transcription, never the voice: if asked about their pronunciation, say so and suggest the "Prononcer" tab.
+- Do not continue the conversation itself: it resumes afterwards.
+
+Conversation (${session.title}):
+${turns}
+Coach (last line): ${lastPrompt}`,
+  });
+  const answer = String(raw?.answer_fr || raw?.reply || '').replace(/[*_#`]/g, '').trim();
+  if (!answer) throw new ApiError('unknown');
+  return {
+    usage, answer,
+    examples: (Array.isArray(raw?.examples) ? raw.examples : []).map(e => ({ en: clean(e?.en), fr: clean(e?.fr) })).filter(e => e.en).slice(0, 3),
+  };
+}
+
 export async function sessionReport({ key, model, session }) {
   const errors = session.turns.filter(t => t.correction && !t.correction.isCorrect).map(t => `- ${t.user} -> ${t.correction.corrected}`).join('\n');
   const { raw, usage } = await askTool({
     key, model, tool: REPORT_TOOL, maxTokens: 900,
     system: `You are an English coach for an adult French speaker, level CEFR ${session.level}. Write the report of the session by calling "session_report". Do not comment on pronunciation: you only see a transcription.`,
-    messages: [{ role: 'user', content: `Transcript:\n${transcript(session)}\n\nCorrections made:\n${errors || 'none'}` }],
+    messages: [{ role: 'user', content: `Transcript:\n${transcript(session)}\n\nCorrections made:\n${errors || 'none'}\n\nQuestions the learner asked in French (what was unclear to them):\n${(session.help || []).map(h => `- ${h.question}`).join('\n') || 'none'}` }],
   });
   const list = value => (Array.isArray(value) ? value : []);
   return {

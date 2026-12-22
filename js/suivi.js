@@ -52,7 +52,8 @@ export function renderSuivi() {
         session.turns.map(turn => el('div', { class: 'example' },
           el('div', { class: 'right' }, 'Vous : ', el('span', { lang: 'en', text: turn.user }), turn.pron?.score != null ? el('small', { text: ` (${turn.pron.score}/100)` }) : null),
           turn.correction && !turn.correction.isCorrect ? el('div', { lang: 'en', text: `→ ${turn.correction.corrected}` }) : null,
-          el('div', { class: 'help' }, 'Coach : ', el('span', { lang: 'en', text: turn.reply }))))))
+          el('div', { class: 'help' }, 'Coach : ', el('span', { lang: 'en', text: turn.reply })))),
+        (session.help || []).map(h => el('div', { class: 'example' }, el('b', { text: `Votre question : ${h.question}` }), el('p', { text: h.answer })))))
     : [empty('Aucune session enregistrée.')]));
 }
 

@@ -55,13 +55,14 @@
       <div id="messages" class="messages" aria-live="polite"></div>
       <div class="composer">
         <div id="hint-box" class="hint-box" hidden></div>
-        <div class="tools">
-          <button type="button" class="textlink" id="btn-hint">Une idée de réponse ?</button>
-          <button type="button" class="textlink" id="btn-hands" aria-pressed="false"></button>
-        </div>
-        <button type="button" id="btn-mic" class="mic" aria-label="Parler">
+        <button type="button" class="textlink" id="btn-hands" aria-pressed="false"></button>
+        <div class="microw">
+          <button type="button" class="btn small" id="btn-help">Question en français</button>
+          <button type="button" id="btn-mic" class="mic" aria-label="Parler">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
+          <button type="button" class="btn small" id="btn-hint">Une idée de réponse</button>
+        </div>
         <p id="mic-hint" class="mic-hint" role="status"></p>
         <form id="form-text" class="textrow" autocomplete="off">
           <input id="input-text" type="text" lang="en" placeholder="Ou écrivez en anglais…" enterkeyhint="send"
@@ -186,7 +187,7 @@
         <label class="check"><input id="set-autosend" type="checkbox"> Envoyer ma phrase dès que j'ai fini de parler</label>
       </fieldset>
 
-      <p class="help center">English Coach · version 2.1</p>
+      <p class="help center">English Coach · version 2.2</p>
     </section>
   </main>
 
@@ -228,6 +229,20 @@
   <h2 id="recap-title">Bilan de la session</h2>
   <div id="recap-body"></div>
   <form method="dialog"><button class="btn primary">Fermer</button></form>
+</dialog>
+
+<!-- Question en français -->
+<dialog id="help" aria-labelledby="help-title">
+  <div class="tr-head"><h2 id="help-title">Question en français</h2><button type="button" class="icon-btn" id="help-close" aria-label="Fermer">×</button></div>
+  <p class="help">La conversation est en pause. Demandez ce que vous voulez : un mot, une phrase, une correction.</p>
+  <div id="help-thread" class="messages" aria-live="polite"></div>
+  <div id="help-quick" class="quick"></div>
+  <button type="button" id="help-mic" class="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <p id="help-hint" class="mic-hint" role="status"></p>
+  <form id="help-form" class="textrow" autocomplete="off">
+    <input id="help-input" type="text" lang="fr" placeholder="Ou écrivez votre question…" enterkeyhint="send" aria-label="Votre question en français">
+    <button type="submit" class="btn send" aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Z" fill="currentColor"/></svg></button>
+  </form>
 </dialog>
 
 <!-- Entraînement à la prononciation -->
