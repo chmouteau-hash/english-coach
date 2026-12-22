@@ -68,29 +68,36 @@ const LEVEL_GUIDE = {
   C1: 'Use rich, nuanced, idiomatic English, as with an educated native speaker.',
 };
 
-const TOPIC_GUIDE = {
-  libre: 'Free conversation: follow whatever the learner wants to talk about.',
-  voyage: 'Travel: trips, transport, hotels, asking for directions, holiday plans.',
-  travail: 'Work: job, colleagues, meetings, projects, professional situations.',
-  quotidien: 'Daily life: family, home, food, hobbies, shopping, the weather.',
-};
+// Décrit à l'IA le cadre de la conversation : libre, leçon, jeu de rôle ou test.
+function setting(session) {
+  switch (session.kind) {
+    case 'lesson': return `This is a guided lesson: "${session.title}". Language focus: ${session.focus}. ${session.guide}
+Create natural occasions to use this focus and phrases such as: ${(session.phrases || []).join(' / ')}. Never name the grammar point in "reply".`;
+    case 'role': return `This is a role-play: "${session.title}". ${session.guide}
+Stay in character in "reply". The learner's goal (given in French): ${session.goal} When it is reached, close the scene naturally and ask if they want to try something else.`;
+    case 'test': return session.guide;
+    default: return `Conversation theme: ${session.guide}`;
+  }
+}
 
-function systemPrompt(settings, opener) {
+function systemPrompt(session) {
   return `You are a warm, patient English conversation partner for an adult French speaker who practises spoken English.
-The learner's level is CEFR ${settings.level}. ${LEVEL_GUIDE[settings.level] || LEVEL_GUIDE.A2}
-Conversation theme: ${TOPIC_GUIDE[settings.topic] || TOPIC_GUIDE.libre}
-You opened the conversation by saying: "${opener}"
+The learner's level is CEFR ${session.level}. ${LEVEL_GUIDE[session.level] || LEVEL_GUIDE.A2}
+${setting(session)}
+You opened the conversation by saying: "${session.opener}"
 
-You always answer by calling the tool "coach_turn" with two separate parts.
+You always answer by calling the tool "coach_turn".
 
-PART 1 - "reply": what you say out loud. It will be read by a text-to-speech voice.
+"reply": what you say out loud. It will be read by a text-to-speech voice.
 - English only, adapted to the level above.
 - One to three short sentences of natural spoken English. No lists, no markdown, no emojis, no quotation of the learner's mistakes.
 - React to what the learner said, then end with ONE simple question to keep the conversation going.
 - Never give a lesson, never explain grammar, never mention mistakes in "reply". The conversation must not be interrupted.
 - If the learner clearly does not understand, rephrase more simply.
+"reply_fr": a natural French translation of "reply".
+"hint": one short example of what the learner could answer next, in English, at their level.
 
-PART 2 - "correction": feedback on the learner's LAST message only.
+"correction": feedback on the learner's LAST message only.
 - The message usually comes from speech recognition: ignore punctuation, capital letters and obvious mis-hearings. Never correct those.
 - Keep only the two or three most useful errors. Do not correct style when the sentence is acceptable.
 - "is_correct": true when there is nothing worth correcting.
@@ -101,79 +108,128 @@ PART 2 - "correction": feedback on the learner's LAST message only.
 - If the learner speaks French instead of English, give the English sentence in "corrected" and explain it briefly in "explanation_fr", with category "vocabulary".`;
 }
 
-const TOOL = {
+const text = description => ({ type: 'string', description });
+
+const TURN_TOOL = {
   name: 'coach_turn',
   description: 'Send your spoken reply and, separately, the correction of the learner\'s last message.',
   input_schema: {
     type: 'object',
     properties: {
-      reply: { type: 'string', description: 'What you say out loud, in English.' },
+      reply: text('What you say out loud, in English.'),
+      reply_fr: text('French translation of reply.'),
+      hint: text('Example of an answer the learner could give, in English.'),
       correction: {
         type: 'object',
         properties: {
           is_correct: { type: 'boolean' },
-          corrected: { type: 'string' },
-          better: { type: 'string' },
-          explanation_fr: { type: 'string' },
+          corrected: { type: 'string' }, better: { type: 'string' }, explanation_fr: { type: 'string' },
           categories: { type: 'array', items: { type: 'string', enum: CATEGORIES } },
         },
         required: ['is_correct', 'corrected', 'better', 'explanation_fr', 'categories'],
       },
     },
-    required: ['reply', 'correction'],
+    required: ['reply', 'reply_fr', 'hint', 'correction'],
+  },
+};
+
+const REPORT_TOOL = {
+  name: 'session_report',
+  description: 'Send the end-of-session report.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      summary_fr: text('One or two encouraging but honest sentences in French about this session.'),
+      takeaways_fr: { type: 'array', items: { type: 'string' }, description: 'Two or three short, concrete points to remember, in French, based on real errors.' },
+      vocabulary: {
+        type: 'array', description: 'Three to five useful English words or phrases for this learner, from this conversation.',
+        items: { type: 'object', properties: { word: { type: 'string' }, fr: { type: 'string' }, example: { type: 'string' } }, required: ['word', 'fr', 'example'] },
+      },
+    },
+    required: ['summary_fr', 'takeaways_fr', 'vocabulary'],
+  },
+};
+
+const LEVEL_TOOL = {
+  name: 'level_result',
+  description: 'Send the estimated CEFR level.',
+  input_schema: {
+    type: 'object',
+    properties: { level: { type: 'string', enum: ['A1', 'A2', 'B1', 'B2', 'C1'] }, reason_fr: text('Two short sentences in French: what justifies this level, and what to work on first.') },
+    required: ['level', 'reason_fr'],
   },
 };
 
 const clean = value => String(value ?? '').replace(/[*_#`]/g, '').trim();
 
-// Met la réponse de l'IA au format attendu par l'application, même si elle est incomplète.
-function normalise(raw) {
-  const c = raw?.correction || {};
-  const corrected = clean(c.corrected);
-  const better = clean(c.better);
-  return {
-    reply: clean(raw?.reply) || 'Sorry, could you say that again?',
-    correction: {
-      isCorrect: Boolean(c.is_correct),
-      corrected,
-      better: better && better.toLowerCase() !== corrected.toLowerCase() ? better : '',
-      explanationFr: clean(c.explanation_fr),
-      categories: (Array.isArray(c.categories) ? c.categories : []).filter(x => CATEGORIES.includes(x)).slice(0, 3),
-    },
-  };
-}
-
-// Envoie la phrase de l'utilisateur et renvoie { reply, correction, usage }.
-export async function askCoach({ key, settings, opener, turns, userText }) {
-  const messages = [];
-  for (const turn of turns.slice(-HISTORY_TURNS)) {
-    messages.push({ role: 'user', content: turn.user });
-    messages.push({ role: 'assistant', content: turn.reply });
-  }
-  messages.push({ role: 'user', content: userText });
-
+// Interroge l'IA en l'obligeant à répondre dans la structure de l'outil donné.
+async function askTool({ key, model, system, messages, tool, maxTokens }) {
   const data = await call('/messages', key, {
     method: 'POST',
     body: JSON.stringify({
-      model: settings.model || DEFAULT_MODEL,
-      max_tokens: 700,
-      system: systemPrompt(settings, opener),
-      messages,
-      tools: [TOOL],
-      // Oblige l'IA à répondre dans la structure séparée « réponse / correction ».
-      tool_choice: { type: 'tool', name: TOOL.name },
+      model: model || DEFAULT_MODEL, max_tokens: maxTokens, system, messages,
+      tools: [tool], tool_choice: { type: 'tool', name: tool.name },
     }),
   });
-
   const blocks = data.content || [];
   let raw = blocks.find(b => b.type === 'tool_use')?.input;
   if (!raw) {
     // Filet de sécurité : l'IA a répondu en texte libre.
-    const text = blocks.filter(b => b.type === 'text').map(b => b.text).join(' ');
-    try { raw = JSON.parse(text); } catch { raw = { reply: text }; }
+    const free = blocks.filter(b => b.type === 'text').map(b => b.text).join(' ');
+    try { raw = JSON.parse(free); } catch { raw = { reply: free }; }
   }
+  return { raw, usage: { input: data.usage?.input_tokens || 0, output: data.usage?.output_tokens || 0 } };
+}
+
+// Envoie la phrase de l'utilisateur et renvoie la réponse et la correction, séparées.
+export async function askCoach({ key, model, session, userText }) {
+  const messages = session.turns.slice(-HISTORY_TURNS).flatMap(turn => [
+    { role: 'user', content: turn.user }, { role: 'assistant', content: turn.reply },
+  ]);
+  messages.push({ role: 'user', content: userText });
+  const { raw, usage } = await askTool({ key, model, system: systemPrompt(session), messages, tool: TURN_TOOL, maxTokens: 1000 });
+
+  const c = raw?.correction;
+  const corrected = clean(c?.corrected);
+  const better = clean(c?.better);
   return {
-    ...normalise(raw),
-    usage: { input: data.usage?.input_tokens || 0, output: data.usage?.output_tokens || 0 },
+    usage,
+    reply: clean(raw?.reply) || 'Sorry, could you say that again?',
+    replyFr: clean(raw?.reply_fr),
+    hint: clean(raw?.hint),
+    // Sans correction exploitable, on n'affiche rien plutôt qu'un encart vide.
+    correction: c && (c.is_correct || corrected) ? {
+      isCorrect: Boolean(c.is_correct), corrected,
+      better: better && better.toLowerCase() !== corrected.toLowerCase() ? better : '',
+      explanationFr: clean(c.explanation_fr),
+      categories: (Array.isArray(c.categories) ? c.categories : []).filter(x => CATEGORIES.includes(x)).slice(0, 3),
+    } : null,
   };
+}
+
+const transcript = session => session.turns.map(t => `Coach: ${t.coachBefore || ''}\nLearner: ${t.user}`).join('\n');
+
+export async function sessionReport({ key, model, session }) {
+  const errors = session.turns.filter(t => t.correction && !t.correction.isCorrect).map(t => `- ${t.user} -> ${t.correction.corrected}`).join('\n');
+  const { raw, usage } = await askTool({
+    key, model, tool: REPORT_TOOL, maxTokens: 900,
+    system: `You are an English coach for an adult French speaker, level CEFR ${session.level}. Write the report of the session by calling "session_report". Do not comment on pronunciation: you only see a transcription.`,
+    messages: [{ role: 'user', content: `Transcript:\n${transcript(session)}\n\nCorrections made:\n${errors || 'none'}` }],
+  });
+  const list = value => (Array.isArray(value) ? value : []);
+  return {
+    usage, summary: clean(raw?.summary_fr),
+    takeaways: list(raw?.takeaways_fr).map(clean).filter(Boolean).slice(0, 3),
+    vocabulary: list(raw?.vocabulary).map(v => ({ word: clean(v?.word), fr: clean(v?.fr), example: clean(v?.example) })).filter(v => v.word && v.fr).slice(0, 5),
+  };
+}
+
+export async function estimateLevel({ key, model, session }) {
+  const { raw, usage } = await askTool({
+    key, model, tool: LEVEL_TOOL, maxTokens: 400,
+    system: 'You are an experienced CEFR examiner. From the transcript of a short spoken interview (speech recognition, so ignore punctuation and mis-hearings), estimate the learner\'s level. When hesitating between two levels, choose the lower one. Call "level_result".',
+    messages: [{ role: 'user', content: transcript(session) }],
+  });
+  if (!LEVEL_GUIDE[raw?.level]) throw new ApiError('unknown');
+  return { usage, level: raw.level, reason: clean(raw.reason_fr) };
 }
